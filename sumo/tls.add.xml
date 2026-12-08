@@ -1,0 +1,67 @@
+<additional>
+  <!-- Kavşak 1 -->
+  <tlLogic id="GS_cluster_2043023758_2161447954" type="static" programID="fixed" offset="0">
+    <phase duration="39" state="GGGgrrrGGggrr"/>
+    <phase duration="6"  state="yyyyrrryyyyrr"/>
+    <phase duration="39" state="rrrrGGgrrrrGg"/>
+    <phase duration="6"  state="rrrryyyrrrryy"/>
+  </tlLogic>
+  <tlLogic id="GS_cluster_2043023758_2161447954" type="static" programID="main_long" offset="0">
+    <phase duration="55" state="GGGgrrrGGggrr"/>
+    <phase duration="6"  state="yyyyrrryyyyrr"/>
+    <phase duration="23" state="rrrrGGgrrrrGg"/>
+    <phase duration="6"  state="rrrryyyrrrryy"/>
+  </tlLogic>
+  <tlLogic id="GS_cluster_2043023758_2161447954" type="static" programID="side_long" offset="0">
+    <phase duration="23" state="GGGgrrrGGggrr"/>
+    <phase duration="6"  state="yyyyrrryyyyrr"/>
+    <phase duration="55" state="rrrrGGgrrrrGg"/>
+    <phase duration="6"  state="rrrryyyrrrryy"/>
+  </tlLogic>
+
+  <!-- Kavşak 2 -->
+  <tlLogic id="cluster_1823532836_2161447957_2161447964_2161447965" type="static" programID="fixed" offset="0">
+    <phase duration="39" state="GGGggrrrrGGGggrrrr"/>
+    <phase duration="6"  state="yyyyyrrrryyyyyrrrr"/>
+    <phase duration="39" state="rrrrrGGggrrrrrGGgg"/>
+    <phase duration="6"  state="rrrrryyyyrrrrryyyy"/>
+  </tlLogic>
+  <tlLogic id="cluster_1823532836_2161447957_2161447964_2161447965" type="static" programID="main_long" offset="0">
+    <phase duration="55" state="GGGggrrrrGGGggrrrr"/>
+    <phase duration="6"  state="yyyyyrrrryyyyyrrrr"/>
+    <phase duration="23" state="rrrrrGGggrrrrrGGgg"/>
+    <phase duration="6"  state="rrrrryyyyrrrrryyyy"/>
+  </tlLogic>
+  <tlLogic id="cluster_1823532836_2161447957_2161447964_2161447965" type="static" programID="side_long" offset="0">
+    <phase duration="23" state="GGGggrrrrGGGggrrrr"/>
+    <phase duration="6"  state="yyyyyrrrryyyyyrrrr"/>
+    <phase duration="55" state="rrrrrGGggrrrrrGGgg"/>
+    <phase duration="6"  state="rrrrryyyyrrrrryyyy"/>
+  </tlLogic>
+
+  <!-- Kavşak 3 (Yahyakaptan) -->
+  <tlLogic id="joinedS_6518087951_6518098789_cluster_3700597917_6518098788_9456718274" type="static" programID="fixed" offset="0">
+    <phase duration="35" state="rrGGGGGGGGrrrGGGGrrrGGgg"/>
+    <phase duration="5"  state="rrGGGGyyyyrrryyyyrrrGGgg"/>
+    <phase duration="6"  state="rrGGGGrrrrGGGrrrrrrrGGGG"/>
+    <phase duration="5"  state="rryyGGrrrrGGGrrrrrrryyyy"/>
+    <phase duration="34" state="GGrrGGrrrrGGGrrrrGGGrrrr"/>
+    <phase duration="5"  state="yyrrGGrrrryyyrrrryyyrrrr"/>
+  </tlLogic>
+  <tlLogic id="joinedS_6518087951_6518098789_cluster_3700597917_6518098788_9456718274" type="static" programID="main_long" offset="0">
+    <phase duration="45" state="rrGGGGGGGGrrrGGGGrrrGGgg"/>
+    <phase duration="5"  state="rrGGGGyyyyrrryyyyrrrGGgg"/>
+    <phase duration="6"  state="rrGGGGrrrrGGGrrrrrrrGGGG"/>
+    <phase duration="5"  state="rryyGGrrrrGGGrrrrrrryyyy"/>
+    <phase duration="24" state="GGrrGGrrrrGGGrrrrGGGrrrr"/>
+    <phase duration="5"  state="yyrrGGrrrryyyrrrryyyrrrr"/>
+  </tlLogic>
+  <tlLogic id="joinedS_6518087951_6518098789_cluster_3700597917_6518098788_9456718274" type="static" programID="side_long" offset="0">
+    <phase duration="25" state="rrGGGGGGGGrrrGGGGrrrGGgg"/>
+    <phase duration="5"  state="rrGGGGyyyyrrryyyyrrrGGgg"/>
+    <phase duration="6"  state="rrGGGGrrrrGGGrrrrrrrGGGG"/>
+    <phase duration="5"  state="rryyGGrrrrGGGrrrrrrryyyy"/>
+    <phase duration="44" state="GGrrGGrrrrGGGrrrrGGGrrrr"/>
+    <phase duration="5"  state="yyrrGGrrrryyyrrrryyyrrrr"/>
+  </tlLogic>
+</additional>
