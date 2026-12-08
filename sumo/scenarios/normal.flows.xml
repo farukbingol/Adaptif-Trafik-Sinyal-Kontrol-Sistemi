@@ -1,0 +1,12 @@
+<routes>
+  <vType id="car" vClass="passenger"/>
+  <!-- Ana aks: batıdan doğuya, Gazi Mustafa Kemal Bulvarı -->
+  <flow id="main_east" type="car" begin="0" end="3600" probability="0.15"
+        from="193786250#4" to="171298028#11"/>
+  <!-- Yan yol: Kavaklar Caddesi (kuzeyden) -->
+  <flow id="side_kavaklar" type="car" begin="0" end="3600" probability="0.05"
+        from="206422734#8" to="171298028#11"/>
+  <!-- Yan yol: Adnan Menderes Bulvarı (kuzeyden) -->
+  <flow id="side_adnan" type="car" begin="0" end="3600" probability="0.05"
+        from="1154015686#1" to="171298028#11"/>
+</routes>
