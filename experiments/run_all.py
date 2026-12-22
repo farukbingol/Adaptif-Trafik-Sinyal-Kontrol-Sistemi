@@ -2,6 +2,7 @@
 
 Kullanım:
     python experiments/run_all.py --mode fixed            # 3 senaryo x 3 seed = 9 koşu
+    python experiments/run_all.py --mode adaptive         # aynı 9 koşu, adaptif kontrol
     python experiments/run_all.py --mode fixed --jobs 4
 """
 import argparse
@@ -26,7 +27,7 @@ def run_one(scenario, seed, mode):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", default="fixed", choices=["fixed"])
+    ap.add_argument("--mode", default="fixed", choices=["fixed", "adaptive"])
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     args = ap.parse_args()
 

@@ -2,33 +2,47 @@
 
 Kullanım:
     python experiments/run_sim.py --scenario normal --seed 1 --mode fixed
+    python experiments/run_sim.py --scenario surge --seed 1 --mode adaptive
     python experiments/run_sim.py --scenario surge --seed 2 --mode fixed --program main_long   # teşhis için
 
+Modlar:
+    fixed     tüm simülasyon boyunca FIXED_PROGRAM
+    adaptive  FIXED_PROGRAM ile başlar; controller/logic.py pencere göstergelerine göre plan seçer,
+              karar bir sonraki çevrim başında (faz 0'a girerken) uygulanır. Kafka'sız prototip.
+
 Çıktı klasörü: results/runs/<senaryo>_<mod>_<seed>/
-    tripinfo.xml  her aracın yolculuk özeti (SUMO)
-    stats.xml     SUMO genel istatistikleri (teleport, çarpışma ...)
-    run.json      TraCI ile ölçülen kavşak kuyrukları, throughput ve koşu bilgileri
+    tripinfo.xml    her aracın yolculuk özeti (SUMO)
+    stats.xml       SUMO genel istatistikleri (teleport, çarpışma ...)
+    indicators.csv  pencere göstergeleri: kavşak x grup (ana/yan) x pencere
+    control_log.csv adaptif modda karar ve uygulama olayları
+    run.json        kavşak kuyrukları, throughput, plan değişikliği sayısı, koşu bilgileri
 """
 import argparse
+import csv
 import json
 import sys
 import time
 from pathlib import Path
 
 import traci
+from traci import constants as tc
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import config  # noqa: E402
+import indicators  # noqa: E402
 import network  # noqa: E402
+from controller.logic import JunctionController, Thresholds  # noqa: E402
 
 
 def parse_args(cfg):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--scenario", required=True, choices=config.as_list(cfg["SCENARIOS"]))
     ap.add_argument("--seed", required=True, type=int)
-    ap.add_argument("--mode", default="fixed", choices=["fixed"])
+    ap.add_argument("--mode", default="fixed", choices=["fixed", "adaptive"])
     ap.add_argument("--program", default=None,
-                    help="Tüm kavşaklarda zorlanacak statik program (varsayılan FIXED_PROGRAM)")
+                    help="fixed modda tüm kavşaklarda zorlanacak statik program (teşhis)")
+    ap.add_argument("--tag", default=None, help="çıktı klasörü için mod etiketi (eşik denemeleri)")
     ap.add_argument("--gui", action="store_true", help="sumo-gui ile aç")
     return ap.parse_args()
 
@@ -37,9 +51,12 @@ def main():
     cfg = config.load()
     args = parse_args(cfg)
     tls = config.tls_map(cfg)
-    program = args.program or cfg["FIXED_PROGRAM"]
+    base = cfg["FIXED_PROGRAM"]
+    program = args.program or base
     if program not in config.as_list(cfg["TLS_PROGRAMS"]):
         sys.exit(f"Bilinmeyen program: {program}")
+    if args.mode == "adaptive" and args.program:
+        sys.exit("--program yalnız fixed modda kullanılır")
 
     demand_end = float(cfg["DEMAND_END"])
     max_end = float(cfg["SIM_MAX_END"])
@@ -47,7 +64,7 @@ def main():
     if not route.exists():
         sys.exit(f"Rota dosyası yok: {route}  (önce experiments/gen_routes.sh)")
 
-    tag = args.mode if args.program is None else f"{args.mode}-{program}"
+    tag = args.tag or (args.mode if args.program is None else f"{args.mode}-{program}")
     out = config.path(cfg, "RESULTS_DIR") / "runs" / f"{args.scenario}_{tag}_{args.seed}"
     out.mkdir(parents=True, exist_ok=True)
 
@@ -72,14 +89,42 @@ def main():
     for tid in tls.values():
         traci.trafficlight.setProgram(tid, program)
 
+    # --- ölçüm hazırlığı ---
     net = network.load_net(config.path(cfg, "SUMO_NET"))
     rng = float(cfg["QUEUE_RANGE_M"])
-    lanes = {name: network.approach_lanes(net, tid, rng) for name, tid in tls.items()}
+    main_ph = [int(x) for x in config.as_list(cfg["TLS_MAIN_PHASE"])]
+    side_ph = [int(x) for x in config.as_list(cfg["TLS_SIDE_PHASE"])]
+    groups = {name: indicators.build_groups(net, tid, base, main_ph[i], side_ph[i], rng)
+              for i, (name, tid) in enumerate(tls.items())}
+    sampler = indicators.JunctionSampler(groups)
+    agg = indicators.WindowAggregator(int(cfg["WINDOW_SEC"]), int(cfg["SLIDE_SEC"]))
+
+    lanes = {name: network.approach_lanes(net, tid, rng) for name, tid in tls.items()}   # metrik kuyruğu
+    for ls in lanes.values():
+        for lane in ls:
+            traci.lane.subscribe(lane, indicators.LANE_VARS)
+
+    # --- kontrol hazırlığı ---
+    adaptive = args.mode == "adaptive"
+    if adaptive:
+        th = Thresholds.from_cfg(cfg)
+        ctrls = {name: JunctionController(name, th) for name in tls}
+    pending = {}                                    # kavşak -> karar (çevrim başını bekliyor)
+    prev_phase = {name: traci.trafficlight.getPhase(tid) for name, tid in tls.items()}
+    current = {name: program for name in tls}
+    plan_seconds = {name: {} for name in tls}      # kavşak -> {program: saniye}
+    events = []
+
     peak_begin, peak_end = float(cfg["PEAK_BEGIN"]), float(cfg["PEAK_END"])
     queue_sum = {name: 0.0 for name in tls}     # araç·saniye (1 sn adımda kuyruk toplamı)
     queue_peak = {name: 0.0 for name in tls}    # aynı toplam, yalnız yoğun dönem penceresinde
     queue_max = {name: 0 for name in tls}
     arrived_total = arrived_in_demand = teleports = steps = 0
+
+    ind_file = open(out / "indicators.csv", "w", newline="", encoding="utf-8")
+    ind_w = csv.writer(ind_file)
+    ind_w.writerow(["time", "tls", "group", "queue", "queue_per_lane", "wait_mean", "speed_mean",
+                    "occupancy", "program", "level", "want"])
 
     while traci.simulation.getMinExpectedNumber() > 0 and traci.simulation.getTime() < max_end:
         traci.simulationStep()
@@ -90,17 +135,57 @@ def main():
         if now <= demand_end:
             arrived_in_demand += arrived
         teleports += traci.simulation.getStartingTeleportNumber()
+
+        res = traci.lane.getAllSubscriptionResults()
         for name, ls in lanes.items():
-            q = sum(traci.lane.getLastStepHaltingNumber(l) for l in ls)
+            q = sum(res[l][tc.LAST_STEP_VEHICLE_HALTING_NUMBER] for l in ls)
             queue_sum[name] += q
             if peak_begin < now <= peak_end:
                 queue_peak[name] += q
             queue_max[name] = max(queue_max[name], q)
+            plan_seconds[name][current[name]] = plan_seconds[name].get(current[name], 0) + 1
+
+        # --- göstergeler (pencere) ve karar ---
+        agg.add(now, sampler.sample())
+        if agg.due(int(now)):
+            ind = agg.summarize()
+            for name in tls:
+                levels = {}
+                if adaptive:
+                    levels, decision = ctrls[name].update(now, ind[(name, "main")], ind[(name, "side")])
+                    if decision:
+                        pending[name] = decision
+                        events.append({**decision, "event": "decided"})
+                for g in indicators.GROUPS:
+                    r = ind[(name, g)]
+                    ind_w.writerow([int(now), name, g, round(r["queue"], 2), round(r["queue_per_lane"], 2),
+                                    round(r["wait_mean"], 1), round(r["speed_mean"], 2), round(r["occupancy"], 1),
+                                    current[name], levels.get(g, ""), levels.get("want", "")])
+
+        # --- karar uygulama: yalnız çevrim başında (eski plan son sarıyı bitirip faz 0'a girerken) ---
+        for name, tid in tls.items():
+            ph = traci.trafficlight.getPhase(tid)
+            if name in pending and ph == 0 and prev_phase[name] != 0:
+                d = pending.pop(name)
+                traci.trafficlight.setProgram(tid, d["to"])
+                traci.trafficlight.setPhase(tid, 0)
+                current[name] = d["to"]
+                events.append({**d, "event": "applied", "applied_at": now,
+                               "wait_for_cycle_s": now - d["time"]})
+            prev_phase[name] = ph
 
     end_time = traci.simulation.getTime()
     unfinished = traci.simulation.getMinExpectedNumber()
     traci.close()
+    ind_file.close()
     wall = time.time() - t0
+
+    if events:
+        keys = list(dict.fromkeys(k for e in events for k in e))
+        with open(out / "control_log.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=keys)
+            w.writeheader()
+            w.writerows(events)
 
     # Kuyruk ortalaması sabit bir pencereye bölünür: [0, SIM_MAX_END]. Ağ erken boşalırsa
     # kalan süre sıfır kuyruk sayılır; böylece modlar arası karşılaştırma aynı payda ile yapılır.
@@ -113,10 +198,14 @@ def main():
         "queue_max": queue_max,
         "queue_peak_mean": {k: v / (peak_end - peak_begin) for k, v in queue_peak.items()},
         "queue_lanes": {k: len(v) for k, v in lanes.items()},
+        "groups": {n: {g: gs[g]["edges"] for g in gs} for n, gs in groups.items()},
+        "switches": sum(1 for e in events if e["event"] == "applied"),
+        "plan_seconds": plan_seconds,
         "wall_seconds": round(wall, 1), "steps_per_second": round(steps / wall, 1),
     }
     (out / "run.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(f"{out.name}: bitiş {end_time:.0f} sn, bitmeyen {unfinished}, teleport {teleports}, "
+          f"değişiklik {result['switches']}, "
           f"kuyruk ort {' '.join(f'{k}={v:.1f}' for k, v in result['queue_mean'].items())}, {wall:.0f} sn sürdü")
 
 
