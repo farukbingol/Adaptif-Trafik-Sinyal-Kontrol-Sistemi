@@ -8,4 +8,7 @@
   <flow id="side_bugra" type="car" begin="0" end="3600" vehsPerHour="100" from="1040933296#0" to="228516589#2" departLane="best" departSpeed="max"/>
   <flow id="side_selahattin" type="car" begin="0" end="3600" vehsPerHour="80" from="206422733#0" to="228516589#2" departLane="best" departSpeed="max"/>
   <flow id="side_adnan" type="car" begin="0" end="3600" vehsPerHour="100" from="1154015686#0" to="228516493#1" departLane="best" departSpeed="max"/>
+  <!-- T1 yan yolu (Kavaklar Cd.) mahalle içinden beslenir; ağ giriş uçlarından buraya doğal rota yok -->
+  <flow id="kav_north" type="car" begin="0" end="3600" vehsPerHour="150" from="-206422736#4" to="206422742#4" departLane="best" departSpeed="max"/>
+  <flow id="kav_south" type="car" begin="0" end="3600" vehsPerHour="150" from="206422734#0" to="206422742#4" via="206422734#8" departLane="best" departSpeed="max"/>
 </routes>
