@@ -79,7 +79,9 @@ class JunctionController:
 
     def update(self, t, main, side):
         """Bir pencere sonucu işler. Dönüş: (seviyeler, karar ya da None)."""
-        lm, ls = level(main, self.th), level(side, self.th)
+        # Seviye etiketi mesajda varsa (Spark hesapladı) onu kullan, yoksa aynı kuralla hesapla
+        lm = main.get("level") or level(main, self.th)
+        ls = side.get("level") or level(side, self.th)
         want = self._desired(lm, ls, main["queue_per_lane"], side["queue_per_lane"])
         levels = {"main": lm, "side": ls, "want": want}
         if want == self.plan:
