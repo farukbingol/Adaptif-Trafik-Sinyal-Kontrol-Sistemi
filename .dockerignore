@@ -1,0 +1,11 @@
+.git
+.venv
+**/__pycache__
+results
+sumo/results
+sumo/*.xml
+!sumo/tls.add.xml
+!sumo/osm.view.xml
+sumo/osm_bbox.osm.xml.gz
+grafana
+clickhouse

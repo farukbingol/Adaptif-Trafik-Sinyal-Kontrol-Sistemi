@@ -1,0 +1,355 @@
+{
+  "uid": "trafik",
+  "title": "Adaptif Trafik Sinyal Kontrolü",
+  "timezone": "browser",
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "templating": {
+    "list": [
+      {
+        "name": "run_id",
+        "label": "Koşu",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "clickhouse"
+        },
+        "query": "SELECT run_id FROM traffic.runs WHERE status = 'started' ORDER BY at DESC",
+        "refresh": 2,
+        "current": {},
+        "sort": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Kavşakların anlık durumu (son pencere)",
+      "type": "table",
+      "description": "Spark'ın en son yayımladığı 90 sn'lik pencere. Seviye: low/medium/high.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT tls AS `Kavşak`, argMax(program, window_end_sim) AS `Aktif plan`, argMax(main_level, window_end_sim) AS `Ana yol seviye`, argMax(side_level, window_end_sim) AS `Yan yol seviye`, round(argMax(main_qpl, window_end_sim), 2) AS `Ana kuyruk/şerit`, round(argMax(side_qpl, window_end_sim), 2) AS `Yan kuyruk/şerit`, round(argMax(main_wait, window_end_sim), 1) AS `Ana bekleme sn`, round(argMax(side_wait, window_end_sim), 1) AS `Yan bekleme sn`, round(argMax(main_speed, window_end_sim) * 3.6, 1) AS `Ana hız km/s`, round(argMax(side_speed, window_end_sim) * 3.6, 1) AS `Yan hız km/s`, max(window_end_sim) AS `Sim zamanı` FROM traffic.indicators WHERE run_id = '${run_id}' GROUP BY tls ORDER BY tls"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Seçili sinyal planı (zaman çizelgesi)",
+      "type": "state-timeline",
+      "description": "Her pencerede SUMO'da çalışan plan: fixed (gri) / main_long (mavi) / side_long (turuncu).",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT emitted_at AS time, anyIf(program, tls='T1') AS T1, anyIf(program, tls='T2') AS T2, anyIf(program, tls='T3') AS T3 FROM traffic.indicators WHERE run_id = '${run_id}' GROUP BY time ORDER BY time"
+        }
+      ],
+      "options": {
+        "showValue": "auto",
+        "mergeValues": true,
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "fixed": {
+                  "color": "#8e8e8e",
+                  "index": 0,
+                  "text": "fixed"
+                },
+                "main_long": {
+                  "color": "blue",
+                  "index": 1,
+                  "text": "main_long"
+                },
+                "side_long": {
+                  "color": "orange",
+                  "index": 2,
+                  "text": "side_long"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Kuyruk uzunluğu (araç / şerit)",
+      "type": "timeseries",
+      "description": "Yaklaşımın 150 m içindeki duran araçlar / stop çizgisindeki şerit sayısı. Eşikler: yüksek >= 4, düşük < 1.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT emitted_at AS time, maxIf(main_qpl, tls='T1') AS \"T1 ana\", maxIf(side_qpl, tls='T1') AS \"T1 yan\", maxIf(main_qpl, tls='T2') AS \"T2 ana\", maxIf(side_qpl, tls='T2') AS \"T2 yan\", maxIf(main_qpl, tls='T3') AS \"T3 ana\", maxIf(side_qpl, tls='T3') AS \"T3 yan\" FROM traffic.indicators WHERE run_id = '${run_id}' GROUP BY time ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Ortalama bekleme süresi (sn)",
+      "type": "timeseries",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 11,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT emitted_at AS time, maxIf(main_wait, tls='T1') AS \"T1 ana\", maxIf(side_wait, tls='T1') AS \"T1 yan\", maxIf(main_wait, tls='T2') AS \"T2 ana\", maxIf(side_wait, tls='T2') AS \"T2 yan\", maxIf(main_wait, tls='T3') AS \"T3 ana\", maxIf(side_wait, tls='T3') AS \"T3 yan\" FROM traffic.indicators WHERE run_id = '${run_id}' GROUP BY time ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Kontrol değişiklikleri",
+      "type": "table",
+      "description": "Karar çevrim başında uygulanır; uçtan uca gecikme bu bekleyişi de içerir.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 16,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT a.applied_at AS `Uygulandı`, a.tls AS `Kavşak`, d.from_plan AS `Önceki`, a.to_plan AS `Yeni plan`, d.level_main AS `Ana`, d.level_side AS `Yan`, round(d.qpl_main, 2) AS `Ana k/ş`, round(d.qpl_side, 2) AS `Yan k/ş`, a.sim_decided AS `Karar (sim sn)`, a.sim_applied AS `Uygulama (sim sn)`, round(a.pipeline_ms) AS `Hat gecikmesi ms`, round(a.e2e_ms) AS `Uçtan uca ms` FROM traffic.control_applied a LEFT JOIN traffic.control_decisions d ON a.run_id = d.run_id AND a.tls = d.tls AND a.sim_decided = d.sim_time WHERE a.run_id = '${run_id}' ORDER BY a.sim_applied"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Uçtan uca gecikme",
+      "type": "stat",
+      "description": "Hat: ham kaydın SUMO'da üretilmesinden komutun SUMO'ya ulaşmasına. Uygulamaya kadar: çevrim başı beklemesi dahil.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 19,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT round(avg(pipeline_ms)) AS `Hat ort. ms`, round(quantile(0.95)(pipeline_ms)) AS `Hat p95 ms`, round(avg(e2e_ms)) AS `Uygulamaya kadar ort. ms`, count() AS `Komut` FROM traffic.control_applied WHERE run_id = '${run_id}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      }
+    },
+    {
+      "id": 7,
+      "title": "Spark işleme hızı (kayıt / sn)",
+      "type": "timeseries",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT at AS time, processed_rows_per_sec AS `işlenen`, input_rows_per_sec AS `gelen` FROM traffic.spark_progress WHERE $__timeFilter(at) ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Akış sürekliliği",
+      "type": "stat",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 27,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT (SELECT max(raw_records) FROM traffic.runs WHERE run_id = '${run_id}') AS `Ham kayıt`, count() AS `Pencere`, round(max(window_end_sim)) AS `Son pencere (sim sn)`, round(max(dateDiff('millisecond', last_produced_at, emitted_at))) AS `Maks. Spark gecikmesi ms` FROM traffic.indicators WHERE run_id = '${run_id}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      }
+    }
+  ]
+}
