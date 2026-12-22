@@ -1,0 +1,10 @@
+<routes>
+  <!-- side: yan yollardan 1200-2400 sn arası yüksek katılım (T1 Kavaklar, T2 Adnan Menderes, T3 Kandıra).
+       normal.flows.xml'in ÜSTÜNE eklenir; vType "car" orada tanımlı.
+       Seviye, sabit planın yan yol kapasitesini (39 sn yeşil) zorlayacak şekilde seçildi. -->
+  <flow id="kav_north_side" type="car" begin="1200" end="2400" vehsPerHour="400" from="-206422736#4" to="206422742#4" departLane="best" departSpeed="max"/>
+  <flow id="kav_south_side" type="car" begin="1200" end="2400" vehsPerHour="400" from="206422734#0" to="206422742#4" via="206422734#8" departLane="best" departSpeed="max"/>
+  <flow id="side_adnan_side" type="car" begin="1200" end="2400" vehsPerHour="400" from="1154015686#0" to="228516493#1" departLane="best" departSpeed="max"/>
+  <flow id="kandira_ns_side" type="car" begin="1200" end="2400" vehsPerHour="600" from="694258714#0" to="694258715#2" departLane="best" departSpeed="max"/>
+  <flow id="kandira_sn_side" type="car" begin="1200" end="2400" vehsPerHour="600" from="694258711#0" to="694258713#3" departLane="best" departSpeed="max"/>
+</routes>

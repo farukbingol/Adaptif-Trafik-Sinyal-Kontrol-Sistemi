@@ -1,0 +1,7 @@
+<routes>
+  <!-- surge: ana koridorda (Gazi Mustafa Kemal Blv.) 1200-2400 sn arası ani talep artışı.
+       normal.flows.xml'in ÜSTÜNE eklenir; vType "car" orada tanımlı. -->
+  <flow id="we_main_surge" type="car" begin="1200" end="2400" vehsPerHour="600" from="694260539#0" to="150015618#0" departLane="best" departSpeed="max"/>
+  <flow id="ew_akasya_surge" type="car" begin="1200" end="2400" vehsPerHour="300" from="150015627#0" to="206422742#4" departLane="best" departSpeed="max"/>
+  <flow id="ew_mimoza_surge" type="car" begin="1200" end="2400" vehsPerHour="200" from="228519652#0" to="206422742#4" departLane="best" departSpeed="max"/>
+</routes>
