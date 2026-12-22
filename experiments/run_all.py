@@ -12,8 +12,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import config  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from common import config  # noqa: E402
 
 RUN_SIM = Path(__file__).resolve().parent / "run_sim.py"
 

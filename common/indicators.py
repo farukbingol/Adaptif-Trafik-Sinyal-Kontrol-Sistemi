@@ -14,7 +14,7 @@ from collections import deque
 import traci
 from traci import constants as tc
 
-import network
+from common import network
 
 LANE_VARS = [tc.LAST_STEP_VEHICLE_HALTING_NUMBER, tc.VAR_WAITING_TIME,
              tc.LAST_STEP_MEAN_SPEED, tc.LAST_STEP_VEHICLE_NUMBER, tc.LAST_STEP_OCCUPANCY]

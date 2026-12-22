@@ -9,6 +9,9 @@ Modlar:
     fixed     tüm simülasyon boyunca FIXED_PROGRAM
     adaptive  FIXED_PROGRAM ile başlar; controller/logic.py pencere göstergelerine göre plan seçer,
               karar bir sonraki çevrim başında (faz 0'a girerken) uygulanır. Kafka'sız prototip.
+    pipeline  Docker hattı: ham ölçümler Kafka'ya (TOPIC_RAW) yazılır, pencereleri Spark hesaplar,
+              kararı controller servisi verir; komutlar TOPIC_COMMANDS'tan okunup aynı şekilde
+              çevrim başında uygulanır. Simülasyon SIM_SPEED hızına sabitlenir.
 
 Çıktı klasörü: results/runs/<senaryo>_<mod>_<seed>/
     tripinfo.xml    her aracın yolculuk özeti (SUMO)
@@ -27,11 +30,8 @@ from pathlib import Path
 import traci
 from traci import constants as tc
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import config  # noqa: E402
-import indicators  # noqa: E402
-import network  # noqa: E402
+from common import config, indicators, network  # noqa: E402
 from controller.logic import JunctionController, Thresholds  # noqa: E402
 
 
@@ -39,7 +39,7 @@ def parse_args(cfg):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--scenario", required=True, choices=config.as_list(cfg["SCENARIOS"]))
     ap.add_argument("--seed", required=True, type=int)
-    ap.add_argument("--mode", default="fixed", choices=["fixed", "adaptive"])
+    ap.add_argument("--mode", default="fixed", choices=["fixed", "adaptive", "pipeline"])
     ap.add_argument("--program", default=None,
                     help="fixed modda tüm kavşaklarda zorlanacak statik program (teşhis)")
     ap.add_argument("--tag", default=None, help="çıktı klasörü için mod etiketi (eşik denemeleri)")
@@ -55,7 +55,7 @@ def main():
     program = args.program or base
     if program not in config.as_list(cfg["TLS_PROGRAMS"]):
         sys.exit(f"Bilinmeyen program: {program}")
-    if args.mode == "adaptive" and args.program:
+    if args.mode != "fixed" and args.program:
         sys.exit("--program yalnız fixed modda kullanılır")
 
     demand_end = float(cfg["DEMAND_END"])
@@ -106,6 +106,11 @@ def main():
 
     # --- kontrol hazırlığı ---
     adaptive = args.mode == "adaptive"
+    bridge = None
+    if args.mode == "pipeline":
+        from producer.bridge import PipelineBridge
+        bridge = PipelineBridge(cfg, args.scenario, args.seed, tls)
+        print(f"run_id={bridge.run_id}", flush=True)
     if adaptive:
         th = Thresholds.from_cfg(cfg)
         ctrls = {name: JunctionController(name, th) for name in tls}
@@ -146,8 +151,16 @@ def main():
             plan_seconds[name][current[name]] = plan_seconds[name].get(current[name], 0) + 1
 
         # --- göstergeler (pencere) ve karar ---
-        agg.add(now, sampler.sample())
-        if agg.due(int(now)):
+        samples = sampler.sample()
+        if bridge:
+            # ham ölçüm Kafka'ya; pencereyi Spark, kararı controller servisi verir
+            bridge.publish(now, samples, current)
+            for cmd in bridge.poll_commands():
+                pending[cmd["tls"]] = cmd
+                events.append({**cmd, "event": "decided"})
+            bridge.pace(now)
+        agg.add(now, samples)
+        if not bridge and agg.due(int(now)):
             ind = agg.summarize()
             for name in tls:
                 levels = {}
@@ -170,6 +183,8 @@ def main():
                 traci.trafficlight.setProgram(tid, d["to"])
                 traci.trafficlight.setPhase(tid, 0)
                 current[name] = d["to"]
+                if bridge:
+                    bridge.log_applied(d, now)
                 events.append({**d, "event": "applied", "applied_at": now,
                                "wait_for_cycle_s": now - d["time"]})
             prev_phase[name] = ph
@@ -177,6 +192,8 @@ def main():
     end_time = traci.simulation.getTime()
     unfinished = traci.simulation.getMinExpectedNumber()
     traci.close()
+    if bridge:
+        bridge.close(end_time)
     ind_file.close()
     wall = time.time() - t0
 
@@ -200,6 +217,7 @@ def main():
         "queue_lanes": {k: len(v) for k, v in lanes.items()},
         "groups": {n: {g: gs[g]["edges"] for g in gs} for n, gs in groups.items()},
         "switches": sum(1 for e in events if e["event"] == "applied"),
+        "run_id": bridge.run_id if bridge else None,
         "plan_seconds": plan_seconds,
         "wall_seconds": round(wall, 1), "steps_per_second": round(steps / wall, 1),
     }

@@ -22,8 +22,8 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import config  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from common import config  # noqa: E402
 
 METRICS = ["wait_s", "travel_s", "time_loss_s", "stops", "speed_kmh", "throughput_vph",
            "queue_mean", "queue_peak", "queue_max", "unfinished", "teleports", "collisions", "switches"]
