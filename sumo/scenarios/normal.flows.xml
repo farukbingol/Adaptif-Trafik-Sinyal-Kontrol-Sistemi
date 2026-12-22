@@ -1,12 +1,11 @@
 <routes>
   <vType id="car" vClass="passenger"/>
-  <!-- Ana aks: batıdan doğuya, Gazi Mustafa Kemal Bulvarı -->
-  <flow id="main_east" type="car" begin="0" end="3600" probability="0.15"
-        from="193786250#4" to="171298028#11"/>
-  <!-- Yan yol: Kavaklar Caddesi (kuzeyden) -->
-  <flow id="side_kavaklar" type="car" begin="0" end="3600" probability="0.05"
-        from="206422734#8" to="171298028#11"/>
-  <!-- Yan yol: Adnan Menderes Bulvarı (kuzeyden) -->
-  <flow id="side_adnan" type="car" begin="0" end="3600" probability="0.05"
-        from="1154015686#1" to="171298028#11"/>
+  <flow id="we_main" type="car" begin="0" end="3600" vehsPerHour="450" from="694260539#0" to="150015618#0" departLane="best" departSpeed="max"/>
+  <flow id="ew_akasya" type="car" begin="0" end="3600" vehsPerHour="300" from="150015627#0" to="206422742#4" departLane="best" departSpeed="max"/>
+  <flow id="ew_mimoza" type="car" begin="0" end="3600" vehsPerHour="200" from="228519652#0" to="206422742#4" departLane="best" departSpeed="max"/>
+  <flow id="kandira_ns" type="car" begin="0" end="3600" vehsPerHour="150" from="694258714#0" to="694258715#2" departLane="best" departSpeed="max"/>
+  <flow id="kandira_sn" type="car" begin="0" end="3600" vehsPerHour="150" from="694258711#0" to="694258713#3" departLane="best" departSpeed="max"/>
+  <flow id="side_bugra" type="car" begin="0" end="3600" vehsPerHour="100" from="1040933296#0" to="228516589#2" departLane="best" departSpeed="max"/>
+  <flow id="side_selahattin" type="car" begin="0" end="3600" vehsPerHour="80" from="206422733#0" to="228516589#2" departLane="best" departSpeed="max"/>
+  <flow id="side_adnan" type="car" begin="0" end="3600" vehsPerHour="100" from="1154015686#0" to="228516493#1" departLane="best" departSpeed="max"/>
 </routes>

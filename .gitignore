@@ -5,3 +5,4 @@ edgeData.xml
 build.bat
 run.bat
 sumo/results/
+*.rou.alt.xml
