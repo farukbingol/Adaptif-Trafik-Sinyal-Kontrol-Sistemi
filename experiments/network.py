@@ -34,13 +34,14 @@ def _own_nodes(tls):
     return {lane.getEdge().getToNode().getID() for lane, _, _ in tls.getConnections()}
 
 
-def approach_lanes(net, tls_id, range_m):
-    """tls_id kavşağına giren, stop çizgisine range_m metreden yakın başlayan şeritler."""
+def approach_lane_groups(net, tls_id, range_m):
+    """{stop çizgisindeki kenar: [o yaklaşımın range_m içindeki şeritleri]}"""
     tls = net.getTLSSecure(tls_id)
     own = _own_nodes(tls)
-    lanes = set()
+    groups = {}
     start_edges = {lane.getEdge() for lane, _, _ in tls.getConnections()}
     for edge in start_edges:
+        lanes = groups.setdefault(edge.getID(), set())
         lanes.update(l.getID() for l in edge.getLanes() if l.allows("passenger"))
         frontier, seen = [(edge, edge.getLength())], {edge.getID()}
         while frontier:
@@ -61,4 +62,9 @@ def approach_lanes(net, tls_id, range_m):
                 seen.add(up.getID())
                 lanes.update(l.getID() for l in up.getLanes() if l.allows("passenger"))
                 frontier.append((up, dist + up.getLength()))
-    return sorted(lanes)
+    return {e: sorted(ls) for e, ls in groups.items()}
+
+
+def approach_lanes(net, tls_id, range_m):
+    """tls_id kavşağının tüm yaklaşımlarındaki ölçüm şeritleri (tekrarsız)."""
+    return sorted({l for ls in approach_lane_groups(net, tls_id, range_m).values() for l in ls})
