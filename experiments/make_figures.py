@@ -130,8 +130,9 @@ def fig_timeseries(runs_dir, sc, adaptive_mode, cfg, out):
         ax.set_ylabel(f"{t} {'yan' if group == 'side' else 'ana'} yol\nkuyruk/şerit", fontsize=9)
         ax.grid(alpha=0.3)
     axes[0].legend(fontsize=8, loc="upper right")
-    axes[-1].set_xlabel("Simülasyon zamanı (sn)  —  kesikli: yüksek (kırmızı) / düşük (yeşil) eşik; "
-                        "gölge: adaptif uzun plan (mavi main_long, turuncu side_long); alttaki siyah şerit: yoğun dönem")
+    axes[-1].set_xlabel("Simülasyon zamanı (sn)\n"
+                        "kesikli: yüksek (kırmızı) / düşük (yeşil) eşik;  gölge: adaptif uzun plan "
+                        "(mavi main_long, turuncu side_long);  alttaki siyah şerit: yoğun dönem", fontsize=9)
     fig.suptitle(f"{SC_LABEL.get(sc, sc)} senaryosu, seed 1: 90 sn pencerelik kuyruk göstergesi", fontsize=11)
     fig.tight_layout()
     fig.savefig(out, dpi=130)
@@ -139,7 +140,7 @@ def fig_timeseries(runs_dir, sc, adaptive_mode, cfg, out):
     return True
 
 
-def fig_latency(runs_dir, scenarios, out):
+def fig_latency(runs_dir, scenarios, step_ms, out):
     data, labels = [], []
     for sc in scenarios:
         vals = []
@@ -155,6 +156,7 @@ def fig_latency(runs_dir, scenarios, out):
     fig, ax = plt.subplots(figsize=(8, 4))
     ax.boxplot(data, tick_labels=labels, showmeans=True)
     ax.set_ylabel("Gecikme (ms, gerçek zaman)")
+    ax.set_xlabel(f"Ölçüm çözünürlüğü ~{step_ms:.0f} ms: SUMO komutları her simülasyon adımında bir kez okur", fontsize=8)
     ax.set_title("Komut başına uçtan uca hat gecikmesi\n(ham kaydın SUMO'da üretilmesi -> komutun SUMO'ya ulaşması)")
     ax.grid(axis="y", alpha=0.3)
     fig.tight_layout()
@@ -195,7 +197,11 @@ def tables_md(agg, imp, system, scenarios, out):
 
     if system:
         parts.append("\n\n## 3. Sistem metrikleri (Kafka + Spark + controller hattı, senaryo başına 3 koşu ortalaması)\n")
-        parts.append("Süreler gerçek zamandadır; simülasyon SIM_SPEED kat hızlı oynatılır.\n")
+        parts.append("Süreler gerçek zamandadır; simülasyon SIM_SPEED kat hızlı oynatılır. "
+                     "SUMO komutları her simülasyon adımında bir kez okuduğundan hat gecikmesinin ölçüm "
+                     "çözünürlüğü bir adımın gerçek süresidir (SIM_SPEED=10 için 100 ms). "
+                     "'Uygulamaya kadar' süresi, planın güvenli geçiş için çevrim başını beklemesini de içerir. "
+                     "Normal senaryoda eşik aşılmadığı için komut üretilmez; gecikme ölçülmez.\n")
         hdr = ["Senaryo", "Komut/koşu", "Hat gecikmesi ort. (ms)", "Hat p95 (ms)", "Uygulamaya kadar ort. (ms)",
                "Spark pencere gecikmesi (ms)", "Ham kayıt/sn", "Spark işleme kayıt/sn", "Süreklilik (min)"]
         rows = []
@@ -229,7 +235,8 @@ def main():
     for sc in scenarios:
         if fig_timeseries(runs_dir, sc, adaptive_mode, cfg, figs / f"timeseries_{sc}.png"):
             made.append(f"timeseries_{sc}.png")
-    if fig_latency(runs_dir, scenarios, figs / "latency.png"):
+    step_ms = 1000.0 / float(cfg["SIM_SPEED"])
+    if fig_latency(runs_dir, scenarios, step_ms, figs / "latency.png"):
         made.append("latency.png")
     tables_md(agg, imp, system, scenarios, res / "tables.md")
     print("Yazıldı:", ", ".join(f"figures/{m}" for m in made), "+ tables.md ->", res)
