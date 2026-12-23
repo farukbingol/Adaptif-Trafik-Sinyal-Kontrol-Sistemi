@@ -18,7 +18,9 @@ class ClickHouse:
 
     def _post(self, query, body=b"", timeout=10):
         qs = urllib.parse.urlencode({"database": self.db, "query": query,
-                                     "date_time_input_format": "best_effort"})
+                                     "date_time_input_format": "best_effort",
+                                     # 64 bit tamsayılar JSON'da metin değil sayı olarak gelsin
+                                     "output_format_json_quote_64bit_integers": 0})
         req = urllib.request.Request(f"{self.url}/?{qs}", data=body, headers=self.auth, method="POST")
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read().decode()
