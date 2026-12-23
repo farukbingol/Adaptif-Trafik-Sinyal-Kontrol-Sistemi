@@ -1,4 +1,7 @@
-scenario,wait_s,travel_s,time_loss_s,stops,queue_mean,queue_peak,speed_kmh,throughput_vph
-normal,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
-surge,53.5,21.1,40.9,32.8,51.9,36.0,7.5,2.0
-side,22.9,6.5,15.2,12.1,24.1,23.8,6.2,-0.0
+scenario,mode,wait_s,travel_s,time_loss_s,stops,queue_mean,queue_peak,speed_kmh,throughput_vph
+normal,pipeline,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+normal,adaptive,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+surge,pipeline,52.5,20.8,40.3,32.3,50.2,32.0,7.1,2.0
+surge,adaptive,53.5,21.1,40.9,32.8,51.9,36.0,7.5,2.0
+side,pipeline,23.0,6.5,15.3,12.1,24.2,23.8,6.3,-0.0
+side,adaptive,22.9,6.5,15.2,12.1,24.1,23.8,6.2,-0.0
