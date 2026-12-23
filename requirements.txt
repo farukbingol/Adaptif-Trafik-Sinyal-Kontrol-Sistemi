@@ -1,0 +1,5 @@
+# Ana makinede çalışan script'ler için (experiments/*). Servisler kendi Dockerfile'larıyla kurulur.
+# SUMO'nun kendisi ayrıca kurulu olmalı (sumo, duarouter, SUMO_HOME) ya da: pip install eclipse-sumo==1.29.0.1
+traci==1.29.0
+sumolib==1.29.0
+matplotlib>=3.8
