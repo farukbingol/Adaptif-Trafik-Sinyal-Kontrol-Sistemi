@@ -66,21 +66,21 @@ yaklaşım tamamen aynı talep altında karşılaştırılır. Script tekrar ça
 ## 4. Yazılım mimarisi
 
 ```mermaid
-flowchart LR
+flowchart TB
     OSM[(OpenStreetMap)] -.->|netconvert| SUMO
     subgraph P[sumo servisi]
         SUMO[SUMO simülasyonu] <-->|TraCI| PR[Python üretici]
     end
-    PR -->|traffic-raw| K1[(Kafka)]
-    K1 --> SP[Spark Structured Streaming]
-    SP -->|traffic-indicators| K2[(Kafka)]
-    K2 --> CT[Karar servisi]
-    CT -->|control-commands| K3[(Kafka)]
-    K3 -->|çevrim başında uygula| PR
+    PR -->|traffic-raw| K[(Kafka)]
+    K -->|traffic-raw| SP[Spark Structured Streaming<br/>90 sn pencere, 30 sn kayma]
+    SP -->|traffic-indicators| K
+    K -->|traffic-indicators| CT[Karar servisi<br/>eşik + hysteresis]
+    CT -->|control-commands| K
+    K -->|control-commands<br/>çevrim başında uygula| PR
     SP --> CH[(ClickHouse)]
     CT --> CH
-    PR --> CH
-    CH --> GF[Grafana]
+    PR -->|gecikme kaydı| CH
+    CH --> GF[Grafana paneli]
 ```
 
 *Şekil 1. Sistem mimarisi ve veri akışı. Kesikli ok, ağın bir kez hazırlandığını gösterir.*
@@ -111,6 +111,11 @@ dosya ve sinyal planları değiştirilir.
 **ClickHouse tabloları:** `runs` (koşular), `indicators` (pencere göstergeleri), `control_decisions` (kararlar),
 `control_applied` (uygulamalar ve gecikme), `spark_progress` (Spark mikro-batch istatistikleri).
 
+![Grafana paneli](grafana.png)
+
+*Şekil 2. Ani artış senaryosu (tohum 1) bittikten sonra Grafana paneli. Zaman çizelgesinde T2'nin, ardından T1'in
+`main_long` planına geçip geri döndüğü; altta kararlar, gecikme ve akış sürekliliği görülüyor.*
+
 ## 5. Gösterge ve eşik mantığı
 
 **Gösterge.** Ana karar göstergesi *şerit başına kuyruk*tur: grubun durma çizgisinden 150 m içindeki duran araç sayısı,
@@ -125,37 +130,35 @@ süresi ikinci, emniyet amaçlı bir göstergedir.
 | Düşük | şerit başına kuyruk < 1.0 **ve** ortalama bekleme < 15 sn |
 | Orta | diğer durumlar |
 
-**Eşiklerin seçimi.** Eşikler sabit zamanlı koşuların gösterge dağılımından seçildi. Normal senaryoda şerit başına
-kuyruğun %99'luk değeri en fazla 2.1. Tıkanan gruplarda yoğun dönemin medyanı en az 5.4. Yüksek eşiği (4.0) bu
-iki değerin arasına kondu. Düşük eşik (1.0) ile yüksek eşik arasındaki boşluk **hysteresis bandıdır**: uzun plana geçen
+**Eşiklerin seçimi.** Eşikler sabit zamanlı koşuların gösterge dağılımından seçildi (`results/tables.md`, tablo 4).
+Normal senaryoda hiçbir kavşak grubunda şerit başına kuyruğun %99'luk değeri 2.1'i geçmedi. Tıkanan dört grupta
+(ani artışta T1 ve T2 ana yol, yan yol senaryosunda T1 ve T3 yan yol) yoğun dönem medyanı 4.4 ile 5.9 arasında.
+Yüksek eşik (4.0) bu iki bölgenin arasına kondu: normal trafikte aşılmaz, tıkanan grupta yoğun dönemin çoğunda aşılır. Düşük eşik (1.0) ile yüksek eşik arasındaki boşluk **hysteresis bandıdır**: uzun plana geçen
 kavşak, kuyruk yalnız eşiğin biraz altına indiğinde değil, ancak gerçekten azaldığında sabit plana döner.
 
-**Planlar** (`sumo/tls.add.xml`, hepsi 90 sn çevrim):
+**Planlar** (`sumo/tls.add.xml`, hepsi 90 sn çevrim; yalnız yeşil süreleri değişir, sarı ve ara fazlar aynı kalır):
 
-| Plan | Ana yol yeşili | Yan yol yeşili |
+| Plan | T1 ve T2: ana / yan yol yeşili | T3: ana / yan yol yeşili |
 |---|---|---|
-| `fixed` (sabit zamanlı, başlangıç) | 39 sn | 39 sn |
-| `main_long` | 55 sn | 23 sn |
-| `side_long` | 23 sn | 55 sn |
+| `fixed` (sabit zamanlı, başlangıç) | 39 / 39 sn | 35 / 34 sn |
+| `main_long` | 55 / 23 sn | 45 / 24 sn |
+| `side_long` | 23 / 55 sn | 25 / 44 sn |
+
+T3'te 6 sn'lik bir ara faz (dönüşler) ve üç sarı faz olduğu için yeşil süreler daha kısadır.
 
 **Karar kuralı** (`controller/logic.py`):
 
 - Sabit plandayken:
   - Ana grup yüksek, yan grup yüksek değil ve ana grubun kuyruğu yan grubunkinden az değilse `main_long` istenir.
   - Simetrik koşulda `side_long` istenir.
-- `main_long`'dayken, ana grup düşüğe indiğinde ya da yan grup baskın hale geldiğinde `fixed`'e dönülür. `side_long` için durum simetriktir.
+- `main_long`'dayken, ana grup düşüğe indiğinde ya da yan grup baskın hale geldiğinde `fixed`'e dönülür.
+- `side_long`'dayken, yan grup düşüğe indiğinde ya da ana grup yüksek seviyeye çıktığında `fixed`'e dönülür.
+  Ana yol daha fazla aracı taşıdığı için öncelik ona verilir.
 - İstenen plan **3 ardışık pencere** (30 sn kaymayla yaklaşık 90 sn) boyunca aynı kalmazsa değişiklik yapılmaz.
 - İki plan değişikliği arasında en az **180 sn** geçmelidir (minimum kontrol aralığı).
 
 Bu üç mekanizma birlikte, gürültülü ölçümler yüzünden planın sürekli gidip gelmesini engeller. Bunlar ardışık pencere şartı,
 hysteresis bandı ve minimum aralıktır. Deneylerde her koşu en fazla 4 plan değişikliği yaptı: iki kavşak uzun plana geçip geri döndü.
-
-Eşiklerin sonuca duyarlılığı ayrıca sınandı. Eşik ve ardışık pencere sayısının 8 farklı kombinasyonunda adaptif kontrolün
-ortalama beklemesi şu aralıklarda kaldı:
-- ani artış senaryosunda 31.8–35.5 sn,
-- yan yol senaryosunda 27.1–29.3 sn.
-
-Normal senaryoda hiçbir kombinasyon plan değişikliğine yol açmadı. Sonuç, eşiklerin tam değerine bağlı değildir.
 
 ## 6. Deneysel tasarım
 
@@ -207,14 +210,14 @@ kaybolmadığı anlamına gelir. Tüm tablo ve grafikler `experiments/summarize.
 
 ![Metrik karşılaştırması](../results/figures/metrics.png)
 
-*Şekil 2. Senaryo ve mod bazında metrikler. Hata çubukları tohumlar arası standart sapmadır. Açık mavi çubuk Kafka'sız prototiptir.*
+*Şekil 3. Senaryo ve mod bazında metrikler. Hata çubukları tohumlar arası standart sapmadır. Açık mavi çubuk Kafka'sız prototiptir.*
 
 ![Yüzde iyileşme](../results/figures/improvement.png)
 
-*Şekil 3. Adaptif kontrolün sabit zamanlıya göre yüzde iyileşmesi.*
+*Şekil 4. Adaptif kontrolün sabit zamanlıya göre yüzde iyileşmesi.*
 
 Ani artış senaryosunda sabit plan, bulvar yönündeki ek talebi taşıyamadı. Yoğun dönem bittikten sonra bile kuyruk yaklaşık
-1000 sn daha erimedi (Şekil 4). Adaptif kontrol bu senaryoda her tohumda aynı sırayı izledi:
+1000 sn daha erimedi (Şekil 5). Adaptif kontrol bu senaryoda her tohumda aynı sırayı izledi:
 1. Önce T2 `main_long`'a geçti (1530–1670. sn).
 2. Yaklaşık 200 sn sonra kuyruk T1'e taşınca T1 de `main_long`'a geçti.
 3. İkisi de kuyruk eriyince sabit plana döndü.
@@ -224,22 +227,22 @@ teleport sayısı da (tıkanıklık nedeniyle simülasyondan çıkarılan araç)
 
 ![Ani artış zaman serisi](../results/figures/timeseries_surge.png)
 
-*Şekil 4. Ani artış senaryosu, tohum 1: kavşakların ana yol kuyruğu. Gölgeli alanlar adaptif kontrolün `main_long` planını kullandığı dönemlerdir.*
+*Şekil 5. Ani artış senaryosu, tohum 1: kavşakların ana yol kuyruğu. Gölgeli alanlar adaptif kontrolün `main_long` planını kullandığı dönemlerdir.*
 
 Yan yol senaryosunda yan yol talebi T1 ve T3'te birikti. Bu iki kavşak `side_long`'a geçti, T2'nin yan yolu ise orta
-seviyede kaldığı için plan değiştirmedi (Şekil 5). İyileşme ani artış senaryosundan küçüktür. Bunun sebebi yan yolun
+seviyede kaldığı için plan değiştirmedi (Şekil 6). İyileşme ani artış senaryosundan küçüktür. Bunun sebebi yan yolun
 toplam trafiğin daha küçük bir kısmını oluşturması ve ana yolun yeşil süresinin kısaltılmasının bir bedelinin olmasıdır.
 
 ![Yan yol zaman serisi](../results/figures/timeseries_side.png)
 
-*Şekil 5. Yan yol senaryosu, tohum 1: kavşakların yan yol kuyruğu. Turuncu alanlar `side_long` dönemleridir.*
+*Şekil 6. Yan yol senaryosu, tohum 1: kavşakların yan yol kuyruğu. Turuncu alanlar `side_long` dönemleridir.*
 
 Kafka hattı üzerinden alınan sonuçlar Kafka'sız prototiple neredeyse aynıdır:
 - ani artışta bekleme 34.3 sn (prototipte 33.6 sn),
 - yan yolda 28.2 sn (prototipte 28.3 sn).
 
-Kararların zamanlaması da birbirine yakındır, en fazla birkaç pencere kayar. Tek fark ani artış senaryosunun
-3. tohumundadır. Orada T1'in kuyruğu eşiğin hemen çevresinde dolaştı. Hat T1'i `main_long`'a geçirdi, prototip ise
+Kararların zamanlaması da birbirine yakındır, en fazla birkaç pencere kayar. Tek fark ani artış
+senaryosunun 3. tohumundadır. Orada T1'in kuyruğu eşiğin hemen çevresinde dolaştı. Hat T1'i `main_long`'a geçirdi, prototip ise
 geçirmedi. Pencere sınırlarının birkaç saniye kayması bu kadar sınırdaki bir durumda kararı değiştirebilir. Genel tabloda
 iki yöntemin sonuçları tohumlar arası standart sapmanın içinde kalır. Bu, hattın getirdiği gecikmenin kontrol
 kalitesini bozmadığını gösterir.
@@ -261,7 +264,7 @@ küçüktür.
 
 ![Gecikme dağılımı](../results/figures/latency.png)
 
-*Şekil 6. Komut başına hat gecikmesi.*
+*Şekil 7. Komut başına hat gecikmesi.*
 
 Tabloda üç tür gecikme var:
 - **Hat gecikmesi:** pencerenin son ham kaydının SUMO'da üretilmesinden (`produced_at`) komutun SUMO'ya ulaşmasına kadar geçen süre. Ortalaması
@@ -287,9 +290,10 @@ Dokuz koşunun hepsinde süreklilik 1.000'dir, yani hiçbir pencere kaybolmadı 
 Throughput neredeyse değişmedi (+%2 ve 0). Talep ağın kapasitesini aşmadığı için araçların hepsi
 sonunda ağdan çıkıyor. Kazanç, araçların daha az bekleyerek çıkmasından geliyor.
 
-**Sabit plan hakkında not.** Karşılaştırmada kullanılan sabit plan iki yöne eşit yeşil verir (39/39 sn). Ödevde sabit planı
-optimize etmek istenmediği için plan olduğu gibi bırakıldı. Normal senaryoda tüm süre `main_long` kullanılan ek bir
-deneme ortalama 20.0 sn bekleme verdi (sabit planda 22.7 sn). Yani bulvara baştan daha uzun yeşil veren bir sabit plan
+**Sabit plan hakkında not.** Karşılaştırmada kullanılan sabit plan iki yöne yaklaşık eşit yeşil verir (T1 ve T2'de 39/39 sn, T3'te 35/34 sn). Bu çalışmanın
+konusu sabit planı optimize etmek olmadığı için plan olduğu gibi bırakıldı. Normal senaryoda tüm süre `main_long`
+kullanılan ek bir deneme ortalama 20.0 sn bekleme verdi (sabit planda 22.7 sn; 3 tohum, komut:
+`python experiments/run_sim.py --scenario normal --seed 1 --mode fixed --program main_long`). Yani bulvara baştan daha uzun yeşil veren bir sabit plan
 normal trafikte biraz daha iyi olurdu. Raporlanan iyileşme oranları bu eşit bölünmüş sabit plana göredir. Adaptif
 sistemin amacı temel planı optimize etmek değil, talep bozulduğunda tepki vermektir.
 
