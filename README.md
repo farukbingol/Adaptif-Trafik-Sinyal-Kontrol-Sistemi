@@ -5,7 +5,7 @@ Kafka üzerinden akar ve Spark Structured Streaming ile pencere bazında işleni
 eşik kurallarıyla sinyal planını seçer, seçilen plan SUMO'ya geri uygulanır. Kontrol makine öğrenmesi kullanmaz, yalnız eşiklere dayanır.
 Sonuçlar ClickHouse'ta saklanır ve Grafana'da canlı izlenir.
 
-Akademik rapor: [docs/rapor.md](docs/rapor.md)
+Akademik rapor: [docs/rapor.pdf](docs/rapor.pdf) (kaynak: [docs/rapor.md](docs/rapor.md))
 
 ## Mimari
 
@@ -117,6 +117,10 @@ Normal senaryoda eşik hiç aşılmadı, plan değişmedi. Hat ortalama ~2.7 sn 
 (süreklilik 1.000). Tüm tablolar [results/tables.md](results/tables.md) dosyasında, grafikler [results/figures/](results/figures/) klasöründe.
 
 ![Metrik karşılaştırması](results/figures/metrics.png)
+
+**Grafana paneli** (ani artış senaryosu, tohum 1):
+
+![Grafana paneli](docs/grafana.png)
 
 ## Klasör yapısı
 
