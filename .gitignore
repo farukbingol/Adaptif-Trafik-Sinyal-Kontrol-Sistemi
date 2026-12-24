@@ -8,3 +8,4 @@ sumo/results/
 *.rou.alt.xml*
 results/runs/
 __pycache__/
+26_27Guz_*.pdf
