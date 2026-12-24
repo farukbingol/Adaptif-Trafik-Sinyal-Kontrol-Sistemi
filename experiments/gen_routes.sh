@@ -10,9 +10,11 @@ set -a; source "$ROOT/config/experiment.env"; set +a
 : "${SUMO_HOME:?SUMO_HOME tanımlı olmalı (ör. /usr/share/sumo)}"
 PYTHON="${PYTHON:-python3}"
 
-NET="$ROOT/$SUMO_NET"
-SC_DIR="$ROOT/$SCENARIO_DIR"
-OUT="$ROOT/$ROUTE_DIR"
+# Göreli yollar: üretilen dosyaların başlığına makineye özgü mutlak yol yazılmasın
+cd "$ROOT"
+NET="$SUMO_NET"
+SC_DIR="$SCENARIO_DIR"
+OUT="$ROUTE_DIR"
 mkdir -p "$OUT"
 
 for seed in ${SEEDS//,/ }; do
