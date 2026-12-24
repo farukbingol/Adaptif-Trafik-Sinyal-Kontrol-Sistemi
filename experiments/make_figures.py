@@ -171,7 +171,7 @@ def md_table(header, rows):
     return "\n".join(lines)
 
 
-def tables_md(agg, imp, system, scenarios, out):
+def tables_md(agg, imp, system, calib, scenarios, out):
     parts = ["# Deney sonuçları\n",
              "Bu dosya `experiments/make_figures.py` tarafından üretilir; elle düzenlemeyin.\n",
              "## 1. Trafik metrikleri (3 seed ortalaması ± standart sapma)\n"]
@@ -213,7 +213,38 @@ def tables_md(agg, imp, system, scenarios, out):
                          f("e2e_ms_mean"), f("spark_lag_ms_mean"), f("raw_rps"), f("spark_proc_rps"),
                          f"{f('continuity', '{:.3f}')} ({f('continuity_min', '{:.3f}')})"])
         parts.append(md_table(hdr, rows))
+    if calib:
+        parts.append("\n\n## 4. Eşik kalibrasyonu (sabit zamanlı koşular, şerit başına kuyruk)\n")
+        parts.append("Her kavşak ve grup için 90 sn pencere göstergesinin dağılımı, 3 seed birlikte. "
+                     "Yoğun dönem: PEAK_BEGIN-PEAK_END. CTRL_Q_HIGH ve CTRL_Q_LOW bu tablodan seçildi.\n")
+        parts.append(md_table(["Senaryo", "Kavşak", "Grup", "Tüm süre p99", "Tüm süre en yüksek",
+                               "Yoğun dönem medyan", "Yoğun dönem p90"], calib))
     out.write_text("\n".join(parts) + "\n", encoding="utf-8")
+
+
+def quantile(vals, q):
+    vals = sorted(vals)
+    return vals[min(len(vals) - 1, int(q * len(vals)))]
+
+
+def calibration(runs_dir, scenarios, cfg):
+    """Sabit zamanlı koşularda şerit başına kuyruk dağılımı (eşik seçiminin dayanağı)."""
+    peak = (float(cfg["PEAK_BEGIN"]), float(cfg["PEAK_END"]))
+    rows = []
+    for sc in scenarios:
+        data = {}
+        for f in sorted(runs_dir.glob(f"{sc}_fixed_*/indicators.csv")):
+            for r in read_csv(f):
+                d = data.setdefault((r["tls"], r["group"]), ([], []))
+                q = float(r["queue_per_lane"])
+                d[0].append(q)
+                if peak[0] <= float(r["time"]) <= peak[1]:
+                    d[1].append(q)
+        for (tls, g), (all_q, peak_q) in sorted(data.items()):
+            rows.append([SC_LABEL.get(sc, sc), tls, "ana" if g == "main" else "yan",
+                         f"{quantile(all_q, 0.99):.1f}", f"{max(all_q):.1f}",
+                         f"{statistics.median(peak_q):.1f}", f"{quantile(peak_q, 0.9):.1f}"])
+    return rows
 
 
 def main():
@@ -238,7 +269,7 @@ def main():
     step_ms = 1000.0 / float(cfg["SIM_SPEED"])
     if fig_latency(runs_dir, scenarios, step_ms, figs / "latency.png"):
         made.append("latency.png")
-    tables_md(agg, imp, system, scenarios, res / "tables.md")
+    tables_md(agg, imp, system, calibration(runs_dir, scenarios, cfg), scenarios, res / "tables.md")
     print("Yazıldı:", ", ".join(f"figures/{m}" for m in made), "+ tables.md ->", res)
 
 

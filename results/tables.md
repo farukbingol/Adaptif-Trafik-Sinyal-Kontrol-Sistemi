@@ -40,3 +40,29 @@ Süreler gerçek zamandadır; simülasyon SIM_SPEED kat hızlı oynatılır. SUM
 | Normal | 0.0 | - | - | - | 2583 | 60 | 143 | 1.000 (1.000) |
 | Ana yolda ani artış | 4.0 | 2733 | 2814 | 6914 | 2542 | 60 | 147 | 1.000 (1.000) |
 | Yan yoldan yüksek katılım | 4.0 | 2641 | 2662 | 6498 | 2518 | 60 | 159 | 1.000 (1.000) |
+
+
+## 4. Eşik kalibrasyonu (sabit zamanlı koşular, şerit başına kuyruk)
+
+Her kavşak ve grup için 90 sn pencere göstergesinin dağılımı, 3 seed birlikte. Yoğun dönem: PEAK_BEGIN-PEAK_END. CTRL_Q_HIGH ve CTRL_Q_LOW bu tablodan seçildi.
+
+| Senaryo | Kavşak | Grup | Tüm süre p99 | Tüm süre en yüksek | Yoğun dönem medyan | Yoğun dönem p90 |
+|---|---|---|---|---|---|---|
+| Normal | T1 | ana | 1.0 | 1.2 | 0.6 | 0.8 |
+| Normal | T1 | yan | 1.0 | 1.0 | 0.7 | 0.9 |
+| Normal | T2 | ana | 2.1 | 2.3 | 0.9 | 1.4 |
+| Normal | T2 | yan | 0.8 | 0.9 | 0.3 | 0.6 |
+| Normal | T3 | ana | 0.5 | 0.5 | 0.3 | 0.4 |
+| Normal | T3 | yan | 0.4 | 0.5 | 0.3 | 0.4 |
+| Ana yolda ani artış | T1 | ana | 7.8 | 8.7 | 4.4 | 6.5 |
+| Ana yolda ani artış | T1 | yan | 1.0 | 1.1 | 0.7 | 0.9 |
+| Ana yolda ani artış | T2 | ana | 13.4 | 14.1 | 5.9 | 12.4 |
+| Ana yolda ani artış | T2 | yan | 0.8 | 0.9 | 0.3 | 0.6 |
+| Ana yolda ani artış | T3 | ana | 1.0 | 1.2 | 0.7 | 0.9 |
+| Ana yolda ani artış | T3 | yan | 0.4 | 0.4 | 0.3 | 0.3 |
+| Yan yoldan yüksek katılım | T1 | ana | 0.9 | 1.0 | 0.6 | 0.8 |
+| Yan yoldan yüksek katılım | T1 | yan | 6.6 | 6.9 | 5.5 | 6.3 |
+| Yan yoldan yüksek katılım | T2 | ana | 2.1 | 2.2 | 0.8 | 1.4 |
+| Yan yoldan yüksek katılım | T2 | yan | 1.8 | 2.1 | 1.1 | 1.4 |
+| Yan yoldan yüksek katılım | T3 | ana | 0.5 | 0.6 | 0.4 | 0.5 |
+| Yan yoldan yüksek katılım | T3 | yan | 8.1 | 8.3 | 5.6 | 7.3 |
