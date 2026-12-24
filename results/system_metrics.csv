@@ -1,4 +1,4 @@
 scenario,n_runs,pipeline_ms_mean,pipeline_ms_p95,pipeline_ms_max,e2e_ms_mean,spark_lag_ms_mean,spark_lag_ms_p95,raw_rps,spark_in_rps,spark_proc_rps,spark_proc_rps_max,windows,continuity,max_window_gap_sim,commands,continuity_min
 normal,3,,,0.0,,2582.626,2645.667,59.815,60.045,143.371,229.274,379.0,1.0,30.0,0.0,1.0
-surge,3,2700.132,2785.559,2800.653,7431.035,2536.386,2612.333,59.825,60.078,150.771,288.793,378.0,1.0,30.0,4.0,1.0
+surge,3,2733.29,2813.974,2834.05,6914.349,2541.598,2616.667,59.825,60.057,146.737,292.012,378.0,1.0,30.0,4.0,1.0
 side,3,2641.2,2661.813,2666.876,6497.576,2518.422,2594.667,59.82,60.088,159.437,284.387,380.0,1.0,30.0,4.0,1.0

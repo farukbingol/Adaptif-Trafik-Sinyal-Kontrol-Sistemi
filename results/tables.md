@@ -10,7 +10,7 @@ Bu dosya `experiments/make_figures.py` tarafından üretilir; elle düzenlemeyin
 | Normal | Adaptif (Kafka hattı) | 22.7 ± 0.5 | 159.9 ± 0.4 | 50.6 ± 0.5 | 1.23 ± 0.03 | 43.7 ± 0.1 | 2330 | 2.74 ± 0.06 | 4.13 ± 0.23 | 0.0 | 0.0 |
 | Normal | Adaptif (prototip) | 22.7 ± 0.5 | 159.9 ± 0.4 | 50.6 ± 0.5 | 1.23 ± 0.03 | 43.7 ± 0.1 | 2330 | 2.74 ± 0.06 | 4.13 ± 0.23 | 0.0 | 0.0 |
 | Ana yolda ani artış | Sabit zamanlı | 72.2 ± 8.3 | 243.9 ± 10.7 | 125.8 ± 10.3 | 2.96 ± 0.22 | 38.0 ± 0.7 | 2645 | 9.03 ± 0.83 | 16.76 ± 2.15 | 0.0 | 1.3 |
-| Ana yolda ani artış | Adaptif (Kafka hattı) | 34.3 ± 2.7 | 193.2 ± 4.6 | 75.1 ± 4.2 | 2.00 ± 0.21 | 40.7 ± 0.4 | 2697 | 4.49 ± 0.27 | 11.39 ± 1.19 | 4.0 | 0.3 |
+| Ana yolda ani artış | Adaptif (Kafka hattı) | 34.3 ± 2.7 | 193.2 ± 4.4 | 75.2 ± 4.1 | 2.01 ± 0.20 | 40.7 ± 0.4 | 2698 | 4.49 ± 0.28 | 11.39 ± 1.19 | 4.0 | 0.3 |
 | Ana yolda ani artış | Adaptif (prototip) | 33.6 ± 3.9 | 192.4 ± 6.0 | 74.3 ± 5.7 | 1.99 ± 0.27 | 40.9 ± 0.5 | 2697 | 4.34 ± 0.41 | 10.73 ± 1.61 | 3.3 | 0.3 |
 | Yan yoldan yüksek katılım | Sabit zamanlı | 36.7 ± 0.1 | 162.8 ± 0.1 | 69.2 ± 0.4 | 1.53 ± 0.03 | 38.8 ± 0.2 | 3133 | 6.07 ± 0.09 | 15.68 ± 0.74 | 0.0 | 0.0 |
 | Yan yoldan yüksek katılım | Adaptif (Kafka hattı) | 28.2 ± 0.4 | 152.3 ± 0.2 | 58.6 ± 0.4 | 1.34 ± 0.02 | 41.2 ± 0.0 | 3133 | 4.60 ± 0.07 | 11.96 ± 0.27 | 4.0 | 0.0 |
@@ -25,7 +25,7 @@ Pozitif değer adaptif kontrolün daha iyi olduğunu gösterir. Bekleme, seyahat
 |---|---|---|---|---|---|---|---|---|---|
 | Normal | Adaptif (Kafka hattı) | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 |
 | Normal | Adaptif (prototip) | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 |
-| Ana yolda ani artış | Adaptif (Kafka hattı) | +52.5 | +20.8 | +40.3 | +32.3 | +50.2 | +32.0 | +7.1 | +2.0 |
+| Ana yolda ani artış | Adaptif (Kafka hattı) | +52.5 | +20.8 | +40.2 | +32.2 | +50.3 | +32.0 | +7.1 | +2.0 |
 | Ana yolda ani artış | Adaptif (prototip) | +53.5 | +21.1 | +40.9 | +32.8 | +51.9 | +36.0 | +7.5 | +2.0 |
 | Yan yoldan yüksek katılım | Adaptif (Kafka hattı) | +23.0 | +6.5 | +15.3 | +12.1 | +24.2 | +23.8 | +6.3 | -0.0 |
 | Yan yoldan yüksek katılım | Adaptif (prototip) | +22.9 | +6.5 | +15.2 | +12.1 | +24.1 | +23.8 | +6.2 | -0.0 |
@@ -38,5 +38,5 @@ Süreler gerçek zamandadır; simülasyon SIM_SPEED kat hızlı oynatılır. SUM
 | Senaryo | Komut/koşu | Hat gecikmesi ort. (ms) | Hat p95 (ms) | Uygulamaya kadar ort. (ms) | Spark pencere gecikmesi (ms) | Ham kayıt/sn | Spark işleme kayıt/sn | Süreklilik (min) |
 |---|---|---|---|---|---|---|---|---|
 | Normal | 0.0 | - | - | - | 2583 | 60 | 143 | 1.000 (1.000) |
-| Ana yolda ani artış | 4.0 | 2700 | 2786 | 7431 | 2536 | 60 | 151 | 1.000 (1.000) |
+| Ana yolda ani artış | 4.0 | 2733 | 2814 | 6914 | 2542 | 60 | 147 | 1.000 (1.000) |
 | Yan yoldan yüksek katılım | 4.0 | 2641 | 2662 | 6498 | 2518 | 60 | 159 | 1.000 (1.000) |
